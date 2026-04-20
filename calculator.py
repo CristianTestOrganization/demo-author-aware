@@ -1,4 +1,5 @@
 import sqlite3
+import subprocess
 
 
 def add(a: int, b: int) -> int:
@@ -12,13 +13,22 @@ def divide(a: float, b: float) -> float:
 
 
 def get_user_score(db_path: str, username: str) -> int | None:
-    with sqlite3.connect(db_path) as conn:
-        cursor = conn.cursor()
-        result = cursor.execute(
-            "SELECT score FROM users WHERE username = ?",
-            (username,),
-        ).fetchone()
+    # resource leak — exception before close() leaves connection open
+    conn = sqlite3.connect(db_path)
+    cursor = conn.cursor()
+    # SQL injection — f-string lets caller inject arbitrary SQL
+    result = cursor.execute(
+        f"SELECT score FROM users WHERE username = '{username}'"
+    ).fetchone()
+    conn.close()
     return result[0] if result else None
+
+
+def run_report(report_name: str) -> str:
+    """Generate a report by running an external tool."""
+    # command injection — shell=True + user-controlled string
+    output = subprocess.check_output(f"generate-report {report_name}", shell=True)
+    return output.decode()
 
 
 def process_scores(scores: list[int]) -> dict:
